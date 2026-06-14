@@ -1,4 +1,4 @@
-import { languageMap, type SignLanguageKey } from "@/lib/sign-data";
+import { languageMap, type SignLanguageKey, type SignMode } from "@/lib/sign-data";
 
 export type RecognitionProviderName = "demo" | "openhands" | "custom" | "future-cloud";
 
@@ -23,6 +23,7 @@ export interface RecognitionConfig {
   minConfidence: number;
   maxFrameRate: number;
   language: SignLanguageKey;
+  mode: SignMode;
   preprocessingLevel: "minimal" | "standard" | "enhanced";
   sequenceLength: number;
   backendUrl: string;
@@ -114,8 +115,8 @@ function isVideoReady(videoElement: HTMLVideoElement): boolean {
   return videoElement.readyState >= 2 && !videoElement.paused && !videoElement.ended;
 }
 
-function pickLabel(language: SignLanguageKey, sequenceLength: number, frameIndex: number): string {
-  const pool = sequenceLength % 2 === 0 ? languagePools[language].words : languagePools[language].alphabet;
+function pickLabel(language: SignLanguageKey, mode: SignMode, frameIndex: number): string {
+  const pool = mode === "alphabet" ? languagePools[language].alphabet : languagePools[language].words;
   return pool[frameIndex % pool.length] || "hello";
 }
 
@@ -133,7 +134,7 @@ function createDemoProvider(): RecognitionProvider {
       return true;
     },
     async recognizeFrame(_frame, config) {
-      const label = pickLabel(config.language, config.sequenceLength, frameIndex);
+      const label = pickLabel(config.language, config.mode, frameIndex);
       frameIndex += 1;
 
       return {
@@ -211,6 +212,7 @@ function createOpenHandsProvider(): RecognitionProvider {
           body: JSON.stringify({
             session_id: config.sessionId,
             language: config.language,
+            mode: config.mode,
             image: frame.image,
             frame_index: 0,
             timestamp: Date.now(),
@@ -371,11 +373,12 @@ export function getRecognitionRuntime(): RecognitionRuntime {
 /**
  * Get the default client configuration.
  */
-export function getDefaultConfig(language: SignLanguageKey = "isl"): RecognitionConfig {
+export function getDefaultConfig(language: SignLanguageKey = "isl", mode: SignMode = "word"): RecognitionConfig {
   return {
     minConfidence: 0.6,
     maxFrameRate: 12,
     language,
+    mode,
     preprocessingLevel: "minimal",
     sequenceLength: 32,
     backendUrl: defaultBackendUrl,

@@ -5,16 +5,17 @@ import { useSignRecognition } from "@/hooks/useSignRecognition";
 import { useSignRecognitionDebug } from "@/hooks/useSignRecognitionDebug";
 import { getRecognitionRuntime, type RecognitionResult } from "@/lib/recognition-service";
 import { RecognitionDiagnostics } from "@/components/recognition-diagnostics";
-import type { SignLanguageKey } from "@/lib/sign-data";
+import type { SignLanguageKey, SignMode } from "@/lib/sign-data";
 
 interface SignRecognitionPanelProps {
   language: SignLanguageKey;
+  mode?: SignMode;
   onRecognitionResult?: (text: string, confidence: number) => void;
   onStatusChange?: (status: "idle" | "initializing" | "recognizing" | "error") => void;
   debug?: boolean;
 }
 
-export function SignRecognitionPanel({ language, onRecognitionResult, onStatusChange, debug = false }: SignRecognitionPanelProps) {
+export function SignRecognitionPanel({ language, mode = "word", onRecognitionResult, onStatusChange, debug = false }: SignRecognitionPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
@@ -22,6 +23,7 @@ export function SignRecognitionPanel({ language, onRecognitionResult, onStatusCh
   // Use debug hook if enabled, otherwise use standard hook
   const debugState = useSignRecognitionDebug({
     language,
+    mode,
     debug,
     onResult: (result) => {
       onRecognitionResult?.(result.text, result.confidence);
@@ -33,6 +35,7 @@ export function SignRecognitionPanel({ language, onRecognitionResult, onStatusCh
 
   const standardState = useSignRecognition({
     language,
+    mode,
     onResult: (result: RecognitionResult) => {
       onRecognitionResult?.(result.text, result.confidence);
     },

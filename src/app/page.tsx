@@ -110,16 +110,16 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="bg-[#09211c] py-20 text-white">
+      <section className="bg-[#39231f] py-20 text-[#fff8f5]">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
           <h2 className="text-4xl font-black tracking-tight sm:text-5xl">
             Ready for a multilingual accessibility build
           </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-emerald-50/80">
+          <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#f8ece7]">
             Start with the translator interface, expand the dictionary, and connect trained models when your dataset is ready.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/translate" className="rounded-full bg-amber-300 px-6 py-3 text-base font-black text-emerald-950 transition hover:bg-amber-200">
+            <Link href="/translate" className="rounded-full bg-[#eed7c5] px-6 py-3 text-base font-black text-[#39231f] transition hover:bg-[#eee2df]">
               Try translator
             </Link>
             <Link href="/learn" className="rounded-full border border-white/20 px-6 py-3 text-base font-black text-white transition hover:bg-white/10">

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from math import exp
 from pathlib import Path
+import sys
+import types
 from typing import Any, Sequence
 
 from .base import BaseRecognitionModel, PredictionCandidate
@@ -77,6 +79,46 @@ class OpenHandsRecognitionModel(BaseRecognitionModel):
 
         return PoseEncoder(self._num_points)
 
+    def _install_checkpoint_shims(self) -> None:
+        """Let torch unpickle legacy Lightning callback metadata without importing Lightning."""
+
+        class ModelCheckpoint:
+            pass
+
+        class EarlyStopping:
+            pass
+
+        class LearningRateMonitor:
+            pass
+
+        class Callback:
+            pass
+
+        lightning_module = sys.modules.setdefault("pytorch_lightning", types.ModuleType("pytorch_lightning"))
+        callbacks_module = sys.modules.setdefault("pytorch_lightning.callbacks", types.ModuleType("pytorch_lightning.callbacks"))
+        setattr(callbacks_module, "__path__", [])
+        checkpoint_module = sys.modules.setdefault(
+            "pytorch_lightning.callbacks.model_checkpoint",
+            types.ModuleType("pytorch_lightning.callbacks.model_checkpoint"),
+        )
+        early_stopping_module = sys.modules.setdefault(
+            "pytorch_lightning.callbacks.early_stopping",
+            types.ModuleType("pytorch_lightning.callbacks.early_stopping"),
+        )
+        lr_monitor_module = sys.modules.setdefault(
+            "pytorch_lightning.callbacks.lr_monitor",
+            types.ModuleType("pytorch_lightning.callbacks.lr_monitor"),
+        )
+
+        setattr(callbacks_module, "Callback", Callback)
+        setattr(checkpoint_module, "ModelCheckpoint", ModelCheckpoint)
+        setattr(early_stopping_module, "EarlyStopping", EarlyStopping)
+        setattr(lr_monitor_module, "LearningRateMonitor", LearningRateMonitor)
+        setattr(callbacks_module, "model_checkpoint", checkpoint_module)
+        setattr(callbacks_module, "early_stopping", early_stopping_module)
+        setattr(callbacks_module, "lr_monitor", lr_monitor_module)
+        setattr(lightning_module, "callbacks", callbacks_module)
+
     def load(self) -> bool:
         if torch is None:
             self.loaded = False
@@ -88,6 +130,7 @@ class OpenHandsRecognitionModel(BaseRecognitionModel):
 
         model_path = Path(self.bundle.model_path)
         try:
+            self._install_checkpoint_shims()
             checkpoint = torch.load(str(model_path), map_location=self.config.device, weights_only=False)
             state_dict = checkpoint.get("state_dict", checkpoint) if isinstance(checkpoint, dict) else checkpoint
             if not isinstance(state_dict, dict):

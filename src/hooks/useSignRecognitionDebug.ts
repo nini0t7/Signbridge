@@ -9,10 +9,11 @@ import {
   type RecognitionResult,
 } from "@/lib/recognition-service";
 import { RecognitionMetricsCollector, type RequestMetric } from "@/lib/recognition-metrics";
-import type { SignLanguageKey } from "@/lib/sign-data";
+import type { SignLanguageKey, SignMode } from "@/lib/sign-data";
 
 interface UseSignRecognitionDebugOptions {
   language?: SignLanguageKey;
+  mode?: SignMode;
   onResult?: (result: RecognitionResult & { metrics?: Partial<RequestMetric> }) => void;
   onError?: (error: Error) => void;
   debug?: boolean;
@@ -31,7 +32,7 @@ interface UseSignRecognitionDebugState {
 }
 
 export function useSignRecognitionDebug(options: UseSignRecognitionDebugOptions = {}) {
-  const { language = "isl", onResult, onError, debug = false, metricsCollector } = options;
+  const { language = "isl", mode = "word", onResult, onError, debug = false, metricsCollector } = options;
 
   const [state, setState] = useState<UseSignRecognitionDebugState>({
     isInitialized: false,
@@ -45,7 +46,7 @@ export function useSignRecognitionDebug(options: UseSignRecognitionDebugOptions 
   });
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const configRef = useRef<RecognitionConfig>(getDefaultConfig(language));
+  const configRef = useRef<RecognitionConfig>(getDefaultConfig(language, mode));
   const [collector] = useState(() => metricsCollector || new RecognitionMetricsCollector());
   const metricsRef = useRef(collector);
   const lastInferenceTimeRef = useRef<number>(0);
@@ -62,7 +63,7 @@ useEffect(() => {
 }, [onError]);
 
 useEffect(() => {
-  configRef.current = getDefaultConfig(language);
+  configRef.current = getDefaultConfig(language, mode);
   abortControllerRef.current?.abort();
 
   let mounted = true;
@@ -109,7 +110,7 @@ useEffect(() => {
     mounted = false;
     abortControllerRef.current?.abort();
   };
-}, [language]);
+}, [language, mode]);
 
   const canInferNow = useCallback(() => {
     const now = Date.now();

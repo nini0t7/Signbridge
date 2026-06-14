@@ -8,10 +8,11 @@ import {
   type RecognitionConfig,
   type RecognitionResult,
 } from "@/lib/recognition-service";
-import type { SignLanguageKey } from "@/lib/sign-data";
+import type { SignLanguageKey, SignMode } from "@/lib/sign-data";
 
 interface UseSignRecognitionOptions {
   language?: SignLanguageKey;
+  mode?: SignMode;
   onResult?: (result: RecognitionResult) => void;
   onError?: (error: Error) => void;
 }
@@ -25,7 +26,7 @@ interface UseSignRecognitionState {
 }
 
 export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
-  const { language = "isl", onResult, onError } = options;
+  const { language = "isl", mode = "word", onResult, onError } = options;
 
   const [state, setState] = useState<UseSignRecognitionState>({
     isInitialized: false,
@@ -36,10 +37,20 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
   });
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const configRef = useRef<RecognitionConfig>(getDefaultConfig(language));
+  const configRef = useRef<RecognitionConfig>(getDefaultConfig(language, mode));
+  const onResultRef = useRef(onResult);
+  const onErrorRef = useRef(onError);
 
   useEffect(() => {
-    configRef.current = getDefaultConfig(language);
+    onResultRef.current = onResult;
+  }, [onResult]);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
+  useEffect(() => {
+    configRef.current = getDefaultConfig(language, mode);
     abortControllerRef.current?.abort();
 
     let mounted = true;
@@ -65,7 +76,7 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
         if (mounted) {
           setState((prev) => ({ ...prev, error: err, isInitialized: false }));
         }
-        onError?.(err);
+        onErrorRef.current?.(err);
       }
     })();
 
@@ -73,14 +84,14 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
       mounted = false;
       abortControllerRef.current?.abort();
     };
-  }, [language, onError]);
+  }, [language, mode]);
 
   const startRecognition = useCallback(
     async (videoElement: HTMLVideoElement) => {
       if (!state.isInitialized) {
         const error = new Error("Recognition service is not initialized yet.");
         setState((prev) => ({ ...prev, error }));
-        onError?.(error);
+        onErrorRef.current?.(error);
         return;
       }
 
@@ -101,7 +112,7 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
             results: [result, ...prev.results].slice(0, 10),
             confidence: result.confidence,
           }));
-          onResult?.(result);
+          onResultRef.current?.(result);
         }
       } catch (error) {
         if (controller.signal.aborted) {
@@ -110,7 +121,7 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
 
         const err = error instanceof Error ? error : new Error(String(error));
         setState((prev) => ({ ...prev, error: err }));
-        onError?.(err);
+        onErrorRef.current?.(err);
       } finally {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
@@ -119,7 +130,7 @@ export function useSignRecognition(options: UseSignRecognitionOptions = {}) {
         setState((prev) => ({ ...prev, isRecognizing: false }));
       }
     },
-    [state.isInitialized, onResult, onError],
+    [state.isInitialized],
   );
 
   const stopRecognition = useCallback(() => {
